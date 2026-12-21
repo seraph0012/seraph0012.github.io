@@ -622,16 +622,31 @@ export function mountSummarySection(root, { allModules, allPeople }) {
     await loadUnplannedCandidates();
   }
 
+  // 2026-12-21修复：供index.js在"meeting_weeks走cache-first、fresh数据晚于页面渲染到达"时
+  // 调用，把当前week对象里最新的review_key_points/review_remarks重新同步进两个文本框。
+  // 根因：setWeek()读的是cache-first给的那份(可能是旧的)meeting_weeks快照，如果"重点工作
+  // 完成情况"/"备注"是在更早的session(另一天/另一个浏览器)保存的，本地缓存还没被后台刷新，
+  // 这次打开页面时文本框就会显示成空；而预览走index.js的refreshWeekFields()强制查了一次最新
+  // 数据，所以预览里有、文本框里看不到——正是用户反馈的"重载后不显示、预览里却有"。
+  function syncReviewFieldsDisplay() {
+    const keyPointsEl = root.querySelector(".review-key-points");
+    const remarksEl = root.querySelector(".review-remarks");
+    if (keyPointsEl) keyPointsEl.value = week?.review_key_points ?? "";
+    if (remarksEl) remarksEl.value = week?.review_remarks ?? "";
+  }
+
   // 2026-07-20新增：供shared/taskCreateSection.js"新建任务"表单创建成功后调用，让新任务
   // 立刻能在"记录计划外完成的任务"搜索到，不用用户自己点"刷新列表"。2026-07-31新增
   // addUnplannedTask：供shared/stoppedSection.js"添加到上周总结"按钮调用；prepareForLock：
   // 供index.js页面级统一锁定按钮调用。2026-08-06新增flushReviewFields：供index.js"预览"/
-  // "生成并下载PPT"按钮调用，见函数定义处注释。
+  // "生成并下载PPT"按钮调用，见函数定义处注释。2026-12-21新增syncReviewFieldsDisplay：
+  // 供index.js在meeting_weeks的fresh数据到达后刷新"重点工作/备注"文本框显示。
   return {
     setWeek,
     refreshUnplannedCandidates: loadUnplannedCandidates,
     addUnplannedTask,
     prepareForLock,
     flushReviewFields,
+    syncReviewFieldsDisplay,
   };
 }

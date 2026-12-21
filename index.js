@@ -432,7 +432,20 @@ async function init() {
   // 失败时在控制台报"未处理的Promise rejection"噪音(反正只是优化用途，失败了下次访问再试)
   modulesCache.freshPromise.catch(() => {});
   peopleCache.freshPromise.catch(() => {});
-  weeksCache.freshPromise.catch(() => {});
+  // 2026-12-21修复：meeting_weeks走cache-first，页面用(可能陈旧的)缓存先渲染后，等fresh
+  // 数据真正到达时把各周对象的最新字段(review_key_points/review_remarks等)合并回allWeeksRaw
+  // 里的同一个对象引用，并刷新"重点工作完成情况/备注"两个文本框——否则这两个字段若是在
+  // 更早的session保存的，本地缓存还是旧快照，重载页面后文本框显示为空(预览走
+  // refreshWeekFields()拿的是最新数据，所以预览里有、文本框里没有)。
+  weeksCache.freshPromise
+    .then((fresh) => {
+      for (const f of fresh) {
+        const target = allWeeksRaw.find((x) => x.id === f.id);
+        if (target) Object.assign(target, f);
+      }
+      summaryCtrl?.syncReviewFieldsDisplay();
+    })
+    .catch(() => {});
 
   let modules, people, weeks;
   if (modulesCache.cached && peopleCache.cached && weeksCache.cached) {
